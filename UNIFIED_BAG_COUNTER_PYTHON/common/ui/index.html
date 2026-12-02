@@ -1,0 +1,955 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Unified Bag Counter &mdash; WLM &amp; TLM Control Center</title>
+  <style>
+    :root {
+      --bg: #0b1120;
+      --surface: #111827;
+      --card: #1e293b;
+      --card-alt: #172033;
+      --border: #334155;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-dim: rgba(56, 189, 248, 0.14);
+      --green: #10b981;
+      --green-dim: rgba(16, 185, 129, 0.16);
+      --amber: #f59e0b;
+      --amber-dim: rgba(245, 158, 11, 0.16);
+      --red: #ef4444;
+      --red-dim: rgba(239, 68, 68, 0.16);
+      --blue: #3b82f6;
+      --blue-dim: rgba(59, 130, 246, 0.16);
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.45;
+    }
+    header {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 14px 24px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      position: sticky;
+      top: 0;
+      z-index: 20;
+    }
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .brand-icon {
+      width: 38px; height: 38px; border-radius: 10px;
+      background: linear-gradient(135deg, #0284c7, #10b981);
+      display: grid; place-items: center; font-weight: 800; font-size: 16px; color: #fff;
+    }
+    .brand h1 { margin: 0; font-size: 18px; letter-spacing: 0.2px; }
+    .brand small { color: var(--muted); font-size: 12px; display: block; }
+
+    .nav-tabs { display: flex; gap: 8px; flex-wrap: wrap; }
+    .tab-btn {
+      background: var(--card); color: var(--muted); border: 1px solid var(--border);
+      padding: 8px 14px; border-radius: 8px; cursor: pointer; font-size: 13px; font-weight: 600;
+      transition: 0.15s ease;
+    }
+    .tab-btn:hover { color: var(--text); border-color: var(--accent); }
+    .tab-btn.active { background: var(--accent-dim); color: var(--accent); border-color: var(--accent); }
+
+    .status-strip { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .pill {
+      display: inline-flex; align-items: center; gap: 6px;
+      font-size: 12px; padding: 5px 10px; border-radius: 999px;
+      background: var(--card); border: 1px solid var(--border); color: var(--muted);
+    }
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--red); }
+    .dot.ok { background: var(--green); box-shadow: 0 0 8px var(--green); }
+    .dot.warn { background: var(--amber); }
+
+    main { max-width: 1440px; margin: 0 auto; padding: 20px 24px 48px; }
+
+    .settings-bar {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 10px;
+      padding: 12px 16px; margin-bottom: 20px; display: none;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; align-items: end;
+    }
+    .settings-bar.open { display: grid; }
+
+    .section-head {
+      display: flex; align-items: center; justify-content: space-between;
+      flex-wrap: wrap; gap: 10px; margin: 22px 0 12px;
+    }
+    .section-head h2 { margin: 0; font-size: 16px; display: flex; align-items: center; gap: 8px; }
+    .tag {
+      font-size: 11px; padding: 2px 8px; border-radius: 6px; font-weight: 700; text-transform: uppercase;
+    }
+    .tag-wlm { background: var(--blue-dim); color: #93c5fd; }
+    .tag-tlm { background: var(--green-dim); color: #6ee7b7; }
+
+    .kpis {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+      gap: 14px; margin-bottom: 18px;
+    }
+    .kpi {
+      background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 14px 16px;
+    }
+    .kpi-label { font-size: 12px; color: var(--muted); margin-bottom: 4px; }
+    .kpi-val { font-size: 26px; font-weight: 800; color: var(--text); }
+    .kpi-sub { font-size: 11px; color: var(--muted); margin-top: 2px; }
+
+    .panel {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 12px;
+      padding: 16px; margin-bottom: 18px;
+    }
+    .panel h3 { margin: 0 0 12px; font-size: 14px; color: #e2e8f0; }
+
+    .form-grid {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(165px, 1fr));
+      gap: 10px; align-items: end;
+    }
+    label { display: block; font-size: 11px; color: var(--muted); margin-bottom: 4px; font-weight: 600; }
+    input, select {
+      width: 100%; background: var(--bg); color: var(--text); border: 1px solid var(--border);
+      border-radius: 7px; padding: 8px 10px; font-size: 13px;
+    }
+    input:focus, select:focus { outline: none; border-color: var(--accent); }
+
+    .btn {
+      background: var(--accent); color: #082f49; border: none; border-radius: 7px;
+      padding: 8px 14px; font-size: 13px; font-weight: 700; cursor: pointer;
+      transition: opacity 0.15s;
+    }
+    .btn:hover { opacity: 0.9; }
+    .btn-sm { padding: 5px 10px; font-size: 12px; }
+    .btn-ghost { background: var(--card); color: var(--text); border: 1px solid var(--border); }
+    .btn-green { background: var(--green); color: #022c22; }
+    .btn-red { background: var(--red); color: #fff; }
+    .btn-amber { background: var(--amber); color: #451a03; }
+
+    .cards {
+      display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 14px;
+    }
+    .card {
+      background: var(--card); border: 1px solid var(--border); border-radius: 11px;
+      padding: 15px; display: flex; flex-direction: column; gap: 10px;
+    }
+    .card-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    .card-title { font-weight: 700; font-size: 15px; color: var(--accent); }
+    .badge {
+      font-size: 11px; padding: 2px 9px; border-radius: 999px; font-weight: 700; text-transform: uppercase;
+    }
+    .b-run { background: var(--green-dim); color: #6ee7b7; }
+    .b-done { background: var(--blue-dim); color: #93c5fd; }
+    .b-idle { background: rgba(148,163,184,0.16); color: var(--muted); }
+    .b-warn { background: var(--amber-dim); color: #fcd34d; }
+
+    .big-count { font-size: 30px; font-weight: 800; line-height: 1.1; }
+    .big-count span { font-size: 15px; color: var(--muted); font-weight: 600; }
+
+    .progress { height: 7px; background: var(--bg); border-radius: 999px; overflow: hidden; }
+    .progress > div { height: 100%; background: linear-gradient(90deg, #0ea5e9, #10b981); transition: width 0.25s; }
+
+    .meta-grid {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 6px 10px;
+      font-size: 12px; color: var(--muted);
+    }
+    .meta-grid strong { color: var(--text); font-weight: 600; }
+    .actions-row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 4px; }
+
+    .cam-grid {
+      display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 14px;
+    }
+    .cam-card {
+      background: var(--card-alt); border: 1px solid var(--border); border-radius: 10px; overflow: hidden;
+    }
+    .cam-view {
+      width: 100%; aspect-ratio: 16 / 9; background: #020617;
+      display: grid; place-items: center; color: var(--muted); font-size: 12px; position: relative;
+    }
+    .cam-view img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .cam-foot { padding: 10px 12px; display: flex; justify-content: space-between; align-items: center; font-size: 12px; }
+
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td { padding: 9px 11px; text-align: left; border-bottom: 1px solid var(--border); }
+    th { color: var(--muted); font-weight: 600; font-size: 12px; background: var(--card-alt); }
+    .table-wrap { overflow-x: auto; border: 1px solid var(--border); border-radius: 10px; }
+
+    .toast {
+      position: fixed; bottom: 18px; right: 18px; background: #1e293b; color: var(--text);
+      border: 1px solid var(--accent); padding: 10px 14px; border-radius: 8px; font-size: 13px;
+      display: none; z-index: 50; max-width: 380px;
+    }
+    .hidden { display: none !important; }
+    .empty { color: var(--muted); font-size: 13px; padding: 12px 0; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <div class="brand-icon">BC</div>
+      <div>
+        <h1>Unified Industrial Bag Counter</h1>
+        <small id="subtitle">Common Operations UI &mdash; WLM (Bokaro) &amp; TLM (JK Lakshmi / Patratu)</small>
+      </div>
+    </div>
+
+    <div class="nav-tabs">
+      <button class="tab-btn active" data-tab="all" onclick="switchTab('all')">Unified View</button>
+      <button class="tab-btn" data-tab="wlm" onclick="switchTab('wlm')">WLM &bull; Bokaro</button>
+      <button class="tab-btn" data-tab="tlm" onclick="switchTab('tlm')">TLM &bull; Truck Loading</button>
+      <button class="tab-btn" onclick="toggleSettings()">Endpoints</button>
+    </div>
+
+    <div class="status-strip">
+      <span class="pill"><span class="dot" id="dot-wlm-5050"></span>WLM Backend :5050</span>
+      <span class="pill"><span class="dot" id="dot-wlm-8888"></span>WLM Ctrl :8888</span>
+      <span class="pill"><span class="dot" id="dot-tlm-8000"></span>TLM API :8000</span>
+    </div>
+  </header>
+
+  <main>
+    <!-- Endpoint Configuration Bar -->
+    <section class="settings-bar" id="settings-bar">
+      <div>
+        <label>WLM Backend URL (Port 5050)</label>
+        <input id="cfg-wlm-5050" type="text" />
+      </div>
+      <div>
+        <label>WLM Control URL (Port 8888)</label>
+        <input id="cfg-wlm-8888" type="text" />
+      </div>
+      <div>
+        <label>TLM FastAPI URL (Port 8000)</label>
+        <input id="cfg-tlm-8000" type="text" />
+      </div>
+      <div style="display:flex; gap:8px;">
+        <button class="btn" onclick="saveEndpoints()">Apply &amp; Reconnect</button>
+        <button class="btn btn-ghost" onclick="resetEndpoints()">Reset</button>
+      </div>
+    </section>
+
+    <!-- ===================== WLM SECTION ===================== -->
+    <section id="sec-wlm">
+      <div class="section-head">
+        <h2><span class="tag tag-wlm">WLM</span> Bokaro Wagon Loading Machine (Dalmia Cement)</h2>
+        <span class="pill" id="wlm-sse-pill">SSE: Waiting...</span>
+      </div>
+
+      <div class="kpis">
+        <div class="kpi">
+          <div class="kpi-label">Active / Configured Loaders</div>
+          <div class="kpi-val" id="wlm-kpi-loaders">0 / 0</div>
+          <div class="kpi-sub" id="wlm-kpi-node">Jetson Node: -</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-label">Live WLM Bags</div>
+          <div class="kpi-val" id="wlm-kpi-bags">0</div>
+          <div class="kpi-sub">Across active wagon chutes</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-label">Active Target Bags</div>
+          <div class="kpi-val" id="wlm-kpi-target">0</div>
+          <div class="kpi-sub">30s settling grace buffer</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-label">Completed Sessions</div>
+          <div class="kpi-val" id="wlm-kpi-records">0</div>
+          <div class="kpi-sub">Plant: BOKARO | Workflow: WLM</div>
+        </div>
+      </div>
+
+      <!-- WLM Start Session Form -->
+      <div class="panel">
+        <h3>Start Wagon Loading Session (Port 8888)</h3>
+        <form class="form-grid" onsubmit="startWlmSession(event)">
+          <div>
+            <label>Loader</label>
+            <select id="wlm-loader">
+              <option value="WLM-01">WLM-01</option>
+              <option value="WLM-02">WLM-02</option>
+              <option value="WLM-03">WLM-03</option>
+              <option value="WLM-04">WLM-04</option>
+              <option value="WLM-05">WLM-05</option>
+              <option value="WLM-06">WLM-06</option>
+            </select>
+          </div>
+          <div>
+            <label>Vehicle / Rake Number</label>
+            <input id="wlm-vehicle" type="text" value="RAKE-101" required />
+          </div>
+          <div>
+            <label>Target Bags</label>
+            <input id="wlm-target" type="number" min="1" value="500" required />
+          </div>
+          <div>
+            <label>Material Type</label>
+            <input id="wlm-material" type="text" value="PPC" />
+          </div>
+          <div>
+            <button type="submit" class="btn btn-green" style="width:100%;">Start WLM Loading</button>
+          </div>
+        </form>
+      </div>
+
+      <!-- WLM Live Loaders -->
+      <div class="panel">
+        <h3>Live Wagon Loaders &amp; DCS Relay Controls</h3>
+        <div class="cards" id="wlm-live-cards">
+          <div class="empty">Waiting for WLM backend (:5050 / :8888)...</div>
+        </div>
+      </div>
+
+      <!-- WLM Cameras -->
+      <div class="panel">
+        <h3>WLM Live Camera Streams (Port 8888 MJPEG)</h3>
+        <div class="cam-grid" id="wlm-cam-grid">
+          <div class="empty">Connect WLM Control API (:8888) to view camera feeds.</div>
+        </div>
+      </div>
+
+      <!-- WLM Completed Records -->
+      <div class="panel">
+        <h3>Completed Wagon Sessions (SQLite WAL)</h3>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>ID</th><th>Loader</th><th>Vehicle</th><th>Material</th>
+                <th>Actual / Target</th><th>Extra</th><th>Status</th><th>Stop Time</th>
+              </tr>
+            </thead>
+            <tbody id="wlm-records-body">
+              <tr><td colspan="8" class="empty">No completed WLM records yet.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================== TLM SECTION ===================== -->
+    <section id="sec-tlm">
+      <div class="section-head">
+        <h2><span class="tag tag-tlm">TLM</span> <span id="tlm-plant-title">Truck Loading Machine (JK Lakshmi / Patratu)</span></h2>
+        <span class="pill" id="tlm-sse-pill">SSE: Waiting...</span>
+      </div>
+
+      <div class="kpis">
+        <div class="kpi">
+          <div class="kpi-label">Active Truck Sessions</div>
+          <div class="kpi-val" id="tlm-kpi-sessions">0</div>
+          <div class="kpi-sub" id="tlm-kpi-plant">Plant: -</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-label">Main Belt / TLM Bags</div>
+          <div class="kpi-val" id="tlm-kpi-bags">0 / 0</div>
+          <div class="kpi-sub">Dual-line verification</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-label">Missing Bag Variance</div>
+          <div class="kpi-val" id="tlm-kpi-missing">0</div>
+          <div class="kpi-sub">|main_count - tlm_count|</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-label">Cameras Connected</div>
+          <div class="kpi-val" id="tlm-kpi-cams">0 / 0</div>
+          <div class="kpi-sub">Batched YOLO + SORT</div>
+        </div>
+      </div>
+
+      <!-- TLM Start Session Form -->
+      <div class="panel">
+        <h3>Create Truck Loading Session (Port 8000)</h3>
+        <form class="form-grid" onsubmit="startTlmSession(event)">
+          <div>
+            <label>Packer Line</label>
+            <select id="tlm-packer">
+              <option value="1">Packer 1</option>
+            </select>
+          </div>
+          <div>
+            <label>Vehicle Number</label>
+            <input id="tlm-vehicle" type="text" value="RJ-14-GA-1234" required />
+          </div>
+          <div>
+            <label>Target Bags</label>
+            <input id="tlm-target" type="number" min="1" value="400" required />
+          </div>
+          <div>
+            <label>Product Code</label>
+            <input id="tlm-product" type="text" value="PPC" />
+          </div>
+          <div>
+            <label>Belt Type (Optional)</label>
+            <input id="tlm-belt" type="text" placeholder="e.g. belt-1 / RADIAL" />
+          </div>
+          <div>
+            <button type="submit" class="btn btn-green" style="width:100%;">Start TLM Session</button>
+          </div>
+        </form>
+      </div>
+
+      <!-- TLM Active Sessions -->
+      <div class="panel">
+        <h3>Active Truck Loading Sessions</h3>
+        <div class="cards" id="tlm-session-cards">
+          <div class="empty">No active TLM sessions running.</div>
+        </div>
+      </div>
+
+      <!-- TLM Cameras -->
+      <div class="panel">
+        <h3>TLM Cameras &amp; Live MJPEG Streams (Port 8000)</h3>
+        <div class="cam-grid" id="tlm-cam-grid">
+          <div class="empty">Connect TLM FastAPI (:8000) to view camera status &amp; streams.</div>
+        </div>
+      </div>
+
+      <!-- TLM Live Event Log -->
+      <div class="panel">
+        <h3>Live TLM Event Stream (/api/events)</h3>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>Time</th><th>Event</th><th>Packer</th><th>Vehicle</th><th>Main / TLM / Target</th><th>Status</th></tr>
+            </thead>
+            <tbody id="tlm-events-body">
+              <tr><td colspan="6" class="empty">Waiting for TLM SSE events...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    function inferDefaults() {
+      const origin = window.location.origin.startsWith('http') ? window.location.origin : '';
+      const port = window.location.port;
+      const host = window.location.hostname || 'localhost';
+      return {
+        wlm5050: port === '5050' && origin ? origin : `http://${host}:5050`,
+        wlm8888: port === '8888' && origin ? origin : `http://${host}:8888`,
+        tlm8000: port === '8000' && origin ? origin : `http://${host}:8000`,
+      };
+    }
+
+    const defaults = inferDefaults();
+    let cfg = {
+      wlm5050: localStorage.getItem('bc_wlm5050') || defaults.wlm5050,
+      wlm8888: localStorage.getItem('bc_wlm8888') || defaults.wlm8888,
+      tlm8000: localStorage.getItem('bc_tlm8000') || defaults.tlm8000,
+    };
+
+    let activeTab = 'all';
+    let wlmEventSrc = null;
+    let tlmEventSrc = null;
+    const tlmEventLog = [];
+    let wlmStreamsRendered = false;
+    let tlmStreamsRendered = false;
+
+    function syncConfigInputs() {
+      document.getElementById('cfg-wlm-5050').value = cfg.wlm5050;
+      document.getElementById('cfg-wlm-8888').value = cfg.wlm8888;
+      document.getElementById('cfg-tlm-8000').value = cfg.tlm8000;
+    }
+
+    function toggleSettings() {
+      document.getElementById('settings-bar').classList.toggle('open');
+    }
+
+    function saveEndpoints() {
+      cfg.wlm5050 = document.getElementById('cfg-wlm-5050').value.replace(/\/+$/, '');
+      cfg.wlm8888 = document.getElementById('cfg-wlm-8888').value.replace(/\/+$/, '');
+      cfg.tlm8000 = document.getElementById('cfg-tlm-8000').value.replace(/\/+$/, '');
+      localStorage.setItem('bc_wlm5050', cfg.wlm5050);
+      localStorage.setItem('bc_wlm8888', cfg.wlm8888);
+      localStorage.setItem('bc_tlm8000', cfg.tlm8000);
+      wlmStreamsRendered = false;
+      tlmStreamsRendered = false;
+      connectSSE();
+      refreshAll();
+      toast('Endpoints updated.');
+    }
+
+    function resetEndpoints() {
+      localStorage.removeItem('bc_wlm5050');
+      localStorage.removeItem('bc_wlm8888');
+      localStorage.removeItem('bc_tlm8000');
+      cfg = { ...inferDefaults() };
+      syncConfigInputs();
+      saveEndpoints();
+    }
+
+    function switchTab(tab) {
+      activeTab = tab;
+      document.querySelectorAll('.tab-btn[data-tab]').forEach(b => {
+        b.classList.toggle('active', b.dataset.tab === tab);
+      });
+      document.getElementById('sec-wlm').classList.toggle('hidden', tab === 'tlm');
+      document.getElementById('sec-tlm').classList.toggle('hidden', tab === 'wlm');
+    }
+
+    function toast(msg, isErr = false) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.style.borderColor = isErr ? 'var(--red)' : 'var(--accent)';
+      el.style.display = 'block';
+      clearTimeout(el._t);
+      el._t = setTimeout(() => { el.style.display = 'none'; }, 3500);
+    }
+
+    function setDot(id, ok) {
+      const el = document.getElementById(id);
+      if (el) el.className = 'dot ' + (ok ? 'ok' : '');
+    }
+
+    async function fetchJson(url, opts = {}) {
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), 3000);
+      try {
+        const res = await fetch(url, { ...opts, signal: ctrl.signal });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        return await res.json();
+      } finally {
+        clearTimeout(timer);
+      }
+    }
+
+    // ===================== WLM LOGIC =====================
+    async function refreshWLM() {
+      let liveRows = [];
+      let ctrlLoaders = {};
+      let ok5050 = false;
+      let ok8888 = false;
+
+      try {
+        const [liveRes, recRes, nodeRes] = await Promise.allSettled([
+          fetchJson(`${cfg.wlm5050}/api/live-counts`),
+          fetchJson(`${cfg.wlm5050}/api/records?limit=20`),
+          fetchJson(`${cfg.wlm8888}/node-status`),
+        ]);
+
+        if (liveRes.status === 'fulfilled') {
+          ok5050 = true;
+          liveRows = liveRes.value.live_counts || [];
+        }
+        if (recRes.status === 'fulfilled') {
+          ok5050 = true;
+          renderWlmRecords(recRes.value.records || []);
+        }
+        if (nodeRes.status === 'fulfilled') {
+          ok8888 = true;
+          const n = nodeRes.value;
+          document.getElementById('wlm-kpi-loaders').textContent = `${n.active_loaders || 0} / ${n.total_loaders || 0}`;
+          document.getElementById('wlm-kpi-node').textContent = `Jetson Node: ${n.jetson_id || 'JETSON-1'}`;
+        }
+
+        const aiRes = await fetchJson(`${cfg.wlm8888}/get-target-for-ai`).catch(() => null);
+        if (aiRes && aiRes.loaders) {
+          ok8888 = true;
+          ctrlLoaders = aiRes.loaders;
+          syncWlmLoaderSelect(Object.keys(ctrlLoaders));
+        }
+
+        const camRes = await fetchJson(`${cfg.wlm8888}/api/cameras`).catch(() => null);
+        if (camRes && camRes.cameras) {
+          ok8888 = true;
+          renderWlmCameras(camRes.cameras);
+        }
+      } catch (_) {}
+
+      setDot('dot-wlm-5050', ok5050);
+      setDot('dot-wlm-8888', ok8888);
+      renderWlmCards(liveRows, ctrlLoaders);
+    }
+
+    function syncWlmLoaderSelect(names) {
+      if (!names.length) return;
+      const sel = document.getElementById('wlm-loader');
+      const cur = sel.value;
+      const existing = Array.from(sel.options).map(o => o.value).join(',');
+      if (existing === names.join(',')) return;
+      sel.innerHTML = names.map(n => `<option value="${n}">${n}</option>`).join('');
+      if (names.includes(cur)) sel.value = cur;
+    }
+
+    function renderWlmCards(liveRows, ctrlLoaders) {
+      const merged = new Map();
+      for (const [name, info] of Object.entries(ctrlLoaders)) {
+        merged.set(name, {
+          loader_name: name,
+          actual_bags: info.actual_bags ?? info.actual ?? 0,
+          target_bags: info.target_bags ?? info.target ?? 0,
+          vehicle_number: info.vehicle_number || 'NA',
+          status: info.is_recording ? 'counting' : 'idle',
+          last_updated: '-',
+        });
+      }
+      for (const r of liveRows) {
+        const prev = merged.get(r.loader_name) || {};
+        merged.set(r.loader_name, {
+          ...prev,
+          ...r,
+          actual_bags: r.actual_bags ?? r.count ?? prev.actual_bags ?? 0,
+          target_bags: r.target_bags ?? r.target ?? prev.target_bags ?? 0,
+        });
+      }
+
+      const list = Array.from(merged.values());
+      let totalBags = 0, totalTarget = 0;
+      list.forEach(x => {
+        totalBags += Number(x.actual_bags || 0);
+        if ((x.status || '').toLowerCase() === 'counting') totalTarget += Number(x.target_bags || 0);
+      });
+      document.getElementById('wlm-kpi-bags').textContent = totalBags;
+      document.getElementById('wlm-kpi-target').textContent = totalTarget;
+
+      const el = document.getElementById('wlm-live-cards');
+      if (!list.length) {
+        el.innerHTML = '<div class="empty">No WLM loaders active or reported yet.</div>';
+        return;
+      }
+      el.innerHTML = list.map(r => {
+        const act = Number(r.actual_bags || 0);
+        const tgt = Number(r.target_bags || 0);
+        const pct = tgt > 0 ? Math.min(100, Math.round((act / tgt) * 100)) : 0;
+        const st = (r.status || 'idle').toLowerCase();
+        const badgeCls = st === 'completed' ? 'b-done' : (st === 'counting' ? 'b-run' : 'b-idle');
+        return `
+          <div class="card">
+            <div class="card-top">
+              <span class="card-title">${r.loader_name}</span>
+              <span class="badge ${badgeCls}">${r.status || 'idle'}</span>
+            </div>
+            <div class="big-count">${act} <span>/ ${tgt} bags (${pct}%)</span></div>
+            <div class="progress"><div style="width:${pct}%"></div></div>
+            <div class="meta-grid">
+              <div>Vehicle: <strong>${r.vehicle_number || 'NA'}</strong></div>
+              <div>Material: <strong>${r.material_type || 'NA'}</strong></div>
+              <div style="grid-column:span 2;">Updated: <strong>${r.last_updated || r.updated_at || '-'}</strong></div>
+            </div>
+            <div class="actions-row">
+              <button class="btn btn-sm btn-amber" onclick="completeWlmVehicle('${r.loader_name}')">Complete Vehicle</button>
+              <button class="btn btn-sm btn-green" onclick="triggerDcs('${r.loader_name}', 'start')">Relay Start</button>
+              <button class="btn btn-sm btn-red" onclick="triggerDcs('${r.loader_name}', 'stop')">Relay Stop</button>
+            </div>
+          </div>`;
+      }).join('');
+    }
+
+    function renderWlmCameras(cams) {
+      const el = document.getElementById('wlm-cam-grid');
+      if (!cams.length) { el.innerHTML = '<div class="empty">No WLM cameras configured.</div>'; return; }
+      if (!wlmStreamsRendered) {
+        el.innerHTML = cams.map(c => `
+          <div class="cam-card">
+            <div class="cam-view">
+              <img src="${cfg.wlm8888}/api/cameras/${encodeURIComponent(c.loader_name)}/stream"
+                   alt="${c.loader_name}" onerror="this.style.display='none'" />
+            </div>
+            <div class="cam-foot">
+              <strong>${c.loader_name}</strong>
+              <span id="wlm-cam-st-${c.loader_name}">${c.connected ? 'LIVE' : 'OFFLINE'} | ${c.actual_bags || 0}/${c.target_bags || 0}</span>
+            </div>
+          </div>`).join('');
+        wlmStreamsRendered = true;
+      } else {
+        cams.forEach(c => {
+          const stEl = document.getElementById(`wlm-cam-st-${c.loader_name}`);
+          if (stEl) stEl.textContent = `${c.connected ? 'LIVE' : 'OFFLINE'} | ${c.actual_bags || 0}/${c.target_bags || 0}`;
+        });
+      }
+    }
+
+    function renderWlmRecords(rows) {
+      document.getElementById('wlm-kpi-records').textContent = rows.length;
+      const body = document.getElementById('wlm-records-body');
+      if (!rows.length) {
+        body.innerHTML = '<tr><td colspan="8" class="empty">No completed WLM records yet.</td></tr>';
+        return;
+      }
+      body.innerHTML = rows.map(r => `
+        <tr>
+          <td>#${r.id}</td>
+          <td><strong>${r.loader_name}</strong></td>
+          <td>${r.vehicle_number || 'NA'}</td>
+          <td>${r.material_type || 'NA'}</td>
+          <td>${r.actual_bags ?? r.actual_count ?? 0} / ${r.target_bags ?? r.target ?? 0}</td>
+          <td>${r.extra_bags || 0}</td>
+          <td><span class="badge b-done">${r.status}</span></td>
+          <td>${r.stop_time || r.created_at || '-'}</td>
+        </tr>`).join('');
+    }
+
+    async function startWlmSession(e) {
+      e.preventDefault();
+      try {
+        const body = {
+          loader_name: document.getElementById('wlm-loader').value,
+          vehicle_number: document.getElementById('wlm-vehicle').value,
+          target_count: Number(document.getElementById('wlm-target').value),
+          material_type: document.getElementById('wlm-material').value,
+        };
+        const res = await fetchJson(`${cfg.wlm8888}/start-recording`, {
+          method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body)
+        });
+        toast(res.message || 'WLM session started.');
+        refreshWLM();
+      } catch (err) {
+        toast(`WLM start failed: ${err.message}`, true);
+      }
+    }
+
+    async function completeWlmVehicle(loaderName) {
+      try {
+        const res = await fetchJson(`${cfg.wlm8888}/complete-vehicle`, {
+          method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ loader_name: loaderName })
+        });
+        toast(res.message || `Completed ${loaderName}`);
+        refreshWLM();
+      } catch (err) {
+        toast(`Complete failed: ${err.message}`, true);
+      }
+    }
+
+    async function triggerDcs(loaderName, action) {
+      try {
+        const res = await fetchJson(`${cfg.wlm5050}/dcsrelay/${action}`, {
+          method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ loader_name: loaderName })
+        });
+        toast(`DCS ${action.toUpperCase()} (${loaderName}): ${res.message || 'OK'}`);
+      } catch (err) {
+        toast(`DCS ${action} failed: ${err.message}`, true);
+      }
+    }
+
+    // ===================== TLM LOGIC =====================
+    async function refreshTLM() {
+      let ok8000 = false;
+      try {
+        const [healthRes, sessRes, camRes, loaderRes] = await Promise.allSettled([
+          fetchJson(`${cfg.tlm8000}/health`),
+          fetchJson(`${cfg.tlm8000}/api/sessions/active`),
+          fetchJson(`${cfg.tlm8000}/api/cameras`),
+          fetchJson(`${cfg.tlm8000}/api/master/loaders`),
+        ]);
+
+        if (healthRes.status === 'fulfilled') {
+          ok8000 = true;
+          const plant = healthRes.value.plant || 'TLM';
+          document.getElementById('tlm-plant-title').textContent = `Truck Loading Machine (${plant})`;
+          document.getElementById('tlm-kpi-plant').textContent = `Plant: ${plant} | Workflow: TLM`;
+        }
+        if (loaderRes.status === 'fulfilled') {
+          ok8000 = true;
+          syncTlmPackerSelect(loaderRes.value || []);
+        }
+        if (sessRes.status === 'fulfilled') {
+          ok8000 = true;
+          renderTlmSessions(sessRes.value || []);
+        }
+        if (camRes.status === 'fulfilled') {
+          ok8000 = true;
+          renderTlmCameras(camRes.value || []);
+        }
+      } catch (_) {}
+
+      setDot('dot-tlm-8000', ok8000);
+    }
+
+    function syncTlmPackerSelect(packers) {
+      if (!packers.length) return;
+      const sel = document.getElementById('tlm-packer');
+      const cur = sel.value;
+      const sig = packers.map(p => p.packer_id).join(',');
+      if (sel.dataset.sig === sig) return;
+      sel.dataset.sig = sig;
+      sel.innerHTML = packers.map(p => `<option value="${p.packer_id}">${p.name || 'Packer ' + p.packer_id} (#${p.packer_id})</option>`).join('');
+      if (Array.from(sel.options).some(o => o.value === cur)) sel.value = cur;
+    }
+
+    function renderTlmSessions(sessions) {
+      document.getElementById('tlm-kpi-sessions').textContent = sessions.length;
+      let totalMain = 0, totalTlm = 0, totalMissing = 0;
+      sessions.forEach(s => {
+        totalMain += Number(s.main_count || 0);
+        totalTlm += Number(s.tlm_count || 0);
+        totalMissing += Number(s.missing_count || 0);
+      });
+      document.getElementById('tlm-kpi-bags').textContent = `${totalMain} / ${totalTlm}`;
+      document.getElementById('tlm-kpi-missing').textContent = totalMissing;
+
+      const el = document.getElementById('tlm-session-cards');
+      if (!sessions.length) {
+        el.innerHTML = '<div class="empty">No active TLM truck sessions running.</div>';
+        return;
+      }
+      el.innerHTML = sessions.map(s => {
+        const tlmCnt = Number(s.tlm_count || 0);
+        const tgt = Number(s.target_count || 0);
+        const pct = tgt > 0 ? Math.min(100, Math.round((tlmCnt / tgt) * 100)) : 0;
+        return `
+          <div class="card">
+            <div class="card-top">
+              <span class="card-title">${s.packer_name || 'Packer #' + s.packer_id}</span>
+              <span class="badge b-run">${s.status || 'RUNNING'}</span>
+            </div>
+            <div class="big-count">${tlmCnt} <span>/ ${tgt} TLM bags (${pct}%)</span></div>
+            <div class="progress"><div style="width:${pct}%"></div></div>
+            <div class="meta-grid">
+              <div>Vehicle: <strong>${s.vehicle_label || 'NA'}</strong></div>
+              <div>Product: <strong>${s.product_code || 'NA'}</strong></div>
+              <div>Main Belt: <strong>${s.main_count || 0}</strong></div>
+              <div>Missing: <strong>${s.missing_count || 0}</strong></div>
+              <div>Belt Type: <strong>${s.belt_type || 'DEFAULT'}</strong></div>
+              <div>Damaged: <strong>${s.damaged_bag_count || 0}</strong></div>
+            </div>
+            <div class="actions-row">
+              <button class="btn btn-sm btn-ghost" onclick="updateTlmTarget(${s.packer_id}, ${tgt})">Edit Target</button>
+              <button class="btn btn-sm btn-red" onclick="stopTlmSession(${s.packer_id})">Stop Session</button>
+            </div>
+          </div>`;
+      }).join('');
+    }
+
+    function renderTlmCameras(cams) {
+      const connectedCount = cams.filter(c => c.connected).length;
+      document.getElementById('tlm-kpi-cams').textContent = `${connectedCount} / ${cams.length}`;
+      const el = document.getElementById('tlm-cam-grid');
+      if (!cams.length) { el.innerHTML = '<div class="empty">No TLM cameras configured.</div>'; return; }
+      if (!tlmStreamsRendered) {
+        el.innerHTML = cams.map(c => `
+          <div class="cam-card">
+            <div class="cam-view">
+              <img src="${cfg.tlm8000}/api/cameras/${encodeURIComponent(c.cam_id)}/stream"
+                   alt="${c.cam_id}" onerror="this.style.display='none'" />
+            </div>
+            <div class="cam-foot">
+              <strong>${c.cam_id} (${(c.role || 'tlm').toUpperCase()})</strong>
+              <span id="tlm-cam-st-${c.cam_id}">${c.connected ? 'LIVE' : 'OFFLINE'} | Count: ${c.current_count || 0}</span>
+            </div>
+          </div>`).join('');
+        tlmStreamsRendered = true;
+      } else {
+        cams.forEach(c => {
+          const stEl = document.getElementById(`tlm-cam-st-${c.cam_id}`);
+          if (stEl) stEl.textContent = `${c.connected ? 'LIVE' : 'OFFLINE'} | Count: ${c.current_count || 0}`;
+        });
+      }
+    }
+
+    function pushTlmEvent(evName, payload) {
+      const s = payload && payload.data ? payload.data : payload;
+      tlmEventLog.unshift({
+        time: new Date().toLocaleTimeString(),
+        event: evName,
+        packer: s.packer_name || s.packer_id || '-',
+        vehicle: s.vehicle_label || '-',
+        counts: `${s.main_count ?? 0} / ${s.tlm_count ?? 0} / ${s.target_count ?? 0}`,
+        status: s.status || '-',
+      });
+      if (tlmEventLog.length > 15) tlmEventLog.pop();
+      const body = document.getElementById('tlm-events-body');
+      body.innerHTML = tlmEventLog.map(e => `
+        <tr>
+          <td>${e.time}</td><td><strong>${e.event}</strong></td><td>${e.packer}</td>
+          <td>${e.vehicle}</td><td>${e.counts}</td><td><span class="badge b-run">${e.status}</span></td>
+        </tr>`).join('');
+    }
+
+    async function startTlmSession(e) {
+      e.preventDefault();
+      try {
+        const belt = document.getElementById('tlm-belt').value.trim();
+        const body = {
+          packer_id: Number(document.getElementById('tlm-packer').value),
+          vehicle_label: document.getElementById('tlm-vehicle').value,
+          target_count: Number(document.getElementById('tlm-target').value),
+          product_code: document.getElementById('tlm-product').value,
+          belt_type: belt || null,
+        };
+        const sess = await fetchJson(`${cfg.tlm8000}/api/sessions`, {
+          method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body)
+        });
+        toast(`TLM session ${sess.session_id} started.`);
+        refreshTLM();
+      } catch (err) {
+        toast(`TLM start failed: ${err.message}`, true);
+      }
+    }
+
+    async function stopTlmSession(packerId) {
+      try {
+        await fetchJson(`${cfg.tlm8000}/api/sessions/${packerId}/stop`, { method: 'POST' });
+        toast(`Stopped TLM session on Packer #${packerId}`);
+        refreshTLM();
+      } catch (err) {
+        toast(`Stop failed: ${err.message}`, true);
+      }
+    }
+
+    async function updateTlmTarget(packerId, currentTarget) {
+      const next = prompt(`Enter new target bag count for Packer #${packerId}:`, currentTarget);
+      if (!next) return;
+      try {
+        await fetchJson(`${cfg.tlm8000}/api/sessions/${packerId}/target`, {
+          method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ target_count: Number(next) })
+        });
+        toast(`Updated Packer #${packerId} target to ${next}`);
+        refreshTLM();
+      } catch (err) {
+        toast(`Update target failed: ${err.message}`, true);
+      }
+    }
+
+    // ===================== SSE STREAMS =====================
+    function connectSSE() {
+      if (wlmEventSrc) wlmEventSrc.close();
+      if (tlmEventSrc) tlmEventSrc.close();
+
+      try {
+        wlmEventSrc = new EventSource(`${cfg.wlm5050}/api/events`);
+        wlmEventSrc.onopen = () => { document.getElementById('wlm-sse-pill').textContent = 'SSE: Connected'; };
+        wlmEventSrc.onerror = () => { document.getElementById('wlm-sse-pill').textContent = 'SSE: Polling fallback'; };
+        wlmEventSrc.addEventListener('count_update', () => refreshWLM());
+        wlmEventSrc.addEventListener('session_complete', () => refreshWLM());
+      } catch (_) {}
+
+      try {
+        tlmEventSrc = new EventSource(`${cfg.tlm8000}/api/events`);
+        tlmEventSrc.onopen = () => { document.getElementById('tlm-sse-pill').textContent = 'SSE: Connected'; };
+        tlmEventSrc.onerror = () => { document.getElementById('tlm-sse-pill').textContent = 'SSE: Polling fallback'; };
+        ['session_created', 'count_update', 'session_stopped', 'session_complete'].forEach(ev => {
+          tlmEventSrc.addEventListener(ev, (msg) => {
+            try { pushTlmEvent(ev, JSON.parse(msg.data)); } catch (_) {}
+            refreshTLM();
+          });
+        });
+      } catch (_) {}
+    }
+
+    function refreshAll() {
+      refreshWLM();
+      refreshTLM();
+    }
+
+    // Auto-focus tab matching the port serving this page
+    if (window.location.port === '5050' || window.location.port === '8888') switchTab('wlm');
+    else if (window.location.port === '8000') switchTab('tlm');
+
+    syncConfigInputs();
+    connectSSE();
+    refreshAll();
+    setInterval(refreshAll, 2000);
+  </script>
+</body>
+</html>

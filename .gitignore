@@ -1,0 +1,38 @@
+# Virtual environments
+venv/
+.venv/
+**/venv/
+**/.venv/
+
+# Python cache & build artifacts
+__pycache__/
+**/__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+dist/
+build/
+
+# Logs, runtime databases, reports & recorded videos
+logs/
+**/logs/
+reports/
+**/reports/
+output_videos/
+**/output_videos/
+recordings/
+**/recordings/
+*.db
+*.db-shm
+*.db-wal
+*.log
+
+# Plant-specific secrets & credentials (use *.example.properties templates instead)
+*.properties
+!*.example.properties
+
+# OS / IDE files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

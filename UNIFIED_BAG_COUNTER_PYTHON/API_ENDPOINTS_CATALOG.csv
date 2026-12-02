@@ -1,0 +1,94 @@
+Service / System,Port,Method / Protocol,Endpoint / Command,Category,Description,Request Parameters / Payload,Response Example,Status Code
+TLM FastAPI,8000,GET,/health,System,API healthcheck and active plant identifier,None,"{""status"": ""healthy"", ""plant"": ""JK_LAKSHMI"", ""service"": ""tlm_bagcounter_api""}",200 OK
+TLM FastAPI,8000,GET,/api/events,Telemetry,Server-Sent Events (SSE) real-time event stream for live bag counts and lifecycle states,Header: Accept: text/event-stream,"event: session_created
+data: {""event"": ""session_created"", ""data"": {...}}",200 OK (Stream)
+TLM FastAPI,8000,GET,/api/sessions/active,Session,List all currently running truck loading sessions across packers,None,"[{""packer_id"": 1, ""session_id"": ""..."", ""target"": 400, ""current_count"": 120, ""vehicle_label"": ""RJ-14-1234"", ""product_code"": ""PPC"", ""belt_type"": ""RADIAL""}]",200 OK
+TLM FastAPI,8000,POST,/api/sessions,Session,Create and initialize a new truck loading session on a packer,"JSON Body:
+{
+  ""packer_id"": 1,
+  ""target_count"": 400,
+  ""vehicle_label"": ""RJ-14-GA-1234"",
+  ""product_code"": ""PPC"",
+  ""belt_type"": ""RADIAL"",
+  ""initial_bags"": 0
+}","{
+  ""session_id"": ""sess_101"",
+  ""packer_id"": 1,
+  ""target_count"": 400,
+  ""status"": ""ACTIVE"",
+  ""start_time"": ""2026-11-27 15:30:00""
+}",200 OK / 400 Bad Request
+TLM FastAPI,8000,POST,/api/sessions/{packer_id}/stop,Session,Manually stop and finalize an active loading session on a packer,"Path Param: packer_id (integer, e.g. 1)","{
+  ""session_id"": ""sess_101"",
+  ""status"": ""CANCELLED"",
+  ""message"": ""Operator stopped"",
+  ""final_count"": 312
+}",200 OK / 404 Not Found
+TLM FastAPI,8000,PUT,/api/sessions/{packer_id}/target,Session,Dynamically adjust target count for an active truck loading session,"Path Param: packer_id (integer)
+JSON Body:
+{
+  ""target_count"": 500
+}","{""status"": ""success"", ""new_target"": 500}",200 OK / 404 Not Found
+TLM FastAPI,8000,GET,/api/cameras,Vision,"Query camera connection states, roles (main/tlm), active flags & counts",None,"[
+  {""cam_id"": ""BELT-1"", ""connected"": true, ""role"": ""main"", ""current_count"": 142, ""is_active"": true},
+  {""cam_id"": ""TLM2"", ""connected"": true, ""role"": ""tlm"", ""current_count"": 142, ""is_active"": true}
+]",200 OK
+TLM FastAPI,8000,GET,/api/cameras/{cam_id}/stream,Vision,"Live MJPEG video stream with bounding boxes, tracker IDs, and counting line overlays","Path Param: cam_id (string, e.g. BELT-1, TLM2, MAIN_P1)",Continuous multipart/x-mixed-replace; boundary=frame MJPEG stream,200 OK (Stream) / 404 Not Found
+TLM FastAPI,8000,GET,/api/master/loaders,Master,Retrieve configured physical packer definitions and camera mappings,None,"[
+  {""packer_id"": 1, ""name"": ""PACKER-1"", ""main_cam"": ""BELT-1"", ""tlm_cams"": [""TLM1"", ""TLM2""]}
+]",200 OK
+WLM Central Backend,5050,POST,/api/send-count,Telemetry,Ingest live bag counts or save completed wagon vehicle record to database,"JSON Body:
+{
+  ""loader_name"": ""WLM-01"",
+  ""count"": 250,
+  ""target"": 500,
+  ""status"": ""counting""
+}","{""status"": ""success"", ""received"": {""loader_name"": ""WLM-01"", ""count"": 250, ""target"": 500, ""status"": ""counting""}}",200 OK / 400 Bad Request
+WLM Central Backend,5050,GET,/api/live-counts,Telemetry,Fetch instantaneous count and status snapshot for all active wagon loaders,None,"{""status"": ""success"", ""live_counts"": [{""loader_name"": ""WLM-01"", ""count"": 250, ""target"": 500, ""updated_at"": ""...""}]}",200 OK
+WLM Central Backend,5050,GET,/api/records,Database,Query historical vehicle completion records and audits from SQLite WAL store,"Query Param: limit (integer, default 50)","{""status"": ""success"", ""records"": [{""id"": 1, ""loader_name"": ""WLM-01"", ""vehicle_number"": ""RAKE-102"", ""target"": 500, ""actual_count"": 500, ""start_time"": ""...""}]}",200 OK
+WLM Central Backend,5050,POST,/dcsrelay/start,Hardware,Trigger DCS TCP socket relay conveyor start (*R{ch}#0#$#),"JSON Body:
+{
+  ""loader_name"": ""WLM-01"",
+  ""ip"": ""10.235.245.69"",
+  ""channel"": 2,
+  ""port"": 5000
+}","{""status"": ""success"", ""message"": ""Command executed""}",200 OK / 500 Server Error
+WLM Central Backend,5050,POST,/dcsrelay/stop,Hardware,Trigger DCS TCP socket relay conveyor stop (*R{ch}#1#$#),"JSON Body:
+{
+  ""loader_name"": ""WLM-01"",
+  ""ip"": ""10.235.245.69"",
+  ""channel"": 2,
+  ""port"": 5000
+}","{""status"": ""success"", ""message"": ""Command executed""}",200 OK / 500 Server Error
+WLM Central Backend,5050,GET,/dcsrelay/status,Hardware,"Query connection health, IP mapping, and channel states of all DCS relays",None,"{""status"": ""success"", ""data"": {""10.235.245.69"": {""connected"": true, ""channels"": {2: ""OFF""}}}}",200 OK
+WLM Central Backend,5050,GET,/health,System,Central Python backend service healthcheck (Port 5050),None,"{""status"": ""healthy"", ""service"": ""wlm_python_backend_5050""}",200 OK
+WLM Control API,8888,POST,/start-recording,Control,"Start wagon loading session, arm camera stream & pre-open MKV segment #1","JSON Body:
+{
+  ""loader_name"": ""WLM-01"",
+  ""target_count"": 500,
+  ""vehicle_number"": ""RAKE-42"",
+  ""material_type"": ""PPC""
+}","{""status"": ""success"", ""message"": ""Session started for WLM-01""}",200 OK / 404 Not Found
+WLM Control API,8888,POST,/complete-vehicle,Control,Manually complete vehicle loading and finalize wagon session,"JSON Body:
+{
+  ""loader_name"": ""WLM-01""
+}","{""status"": ""success"", ""message"": ""Completed vehicle on WLM-01""}",200 OK / 404 Not Found
+WLM Control API,8888,GET,/get-target-for-ai,Telemetry,"Query active target, actual count, vehicle number & recording state",Query Param: loader_name (optional string; returns all loaders if omitted),"{
+  ""loader_name"": ""WLM-01"",
+  ""target"": 500,
+  ""actual"": 340,
+  ""vehicle_number"": ""RAKE-42"",
+  ""is_recording"": true
+}",200 OK / 404 Not Found
+WLM Control API,8888,GET,/node-status,System,"Jetson edge node operational status, node ID, and active loader workers",None,"{""status"": ""online"", ""jetson_id"": ""JETSON-1"", ""total_loaders"": 6, ""active_loaders"": 6}",200 OK
+WLM Control API,8888,GET,/health,System,Edge node bagcounter control API healthcheck (Port 8888),None,"{""status"": ""healthy"", ""service"": ""wlm_bagcounter_control_8888""}",200 OK
+Hardware Protocols,5000,TCP Socket,*R{ch}#0#$#,DCS Relay,Dalmia Bokaro DCS Relay START command (Conveyor Start),"TCP Socket command string:
+*R{channel}#0#$# (channel = 1 to 8)",Confirmed TCP socket ACK response,Socket ACK
+Hardware Protocols,5000,TCP Socket,*R{ch}#1#$#,DCS Relay,Dalmia Bokaro DCS Relay STOP command (Conveyor Cutoff after 30s settling buffer),"TCP Socket command string:
+*R{channel}#1#$# (channel = 1 to 8)",Confirmed TCP socket ACK response,Socket ACK
+Hardware Protocols,5000,TCP Socket,*R4#0#$#,TLM Relay,JK Lakshmi Cement conveyor STOP command triggered on target reached,"TCP Socket command string to relay IP:
+*R4#0#$#",Conveyor relay cut off,Socket ACK
+Hardware Protocols,5000,TCP Socket,*R1#0#$#,TLM Relay,Patratu Cement conveyor STOP command triggered on target reached,"TCP Socket command string to relay IP:
+*R1#0#$#",Conveyor relay cut off,Socket ACK
+Hardware Protocols,5005,UDP Socket,T:xxxx C:xxxx <STATUS>,Bay LED,TLM Loading Bay jumbo LED display status broadcast (1.0s interval),"UDP packet to bay display IP:port
+Example: T:0400 C:0150 LOADING",Broadcast to physical digital signage panel,UDP Sent
